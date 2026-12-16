@@ -1,0 +1,4 @@
+# Paquetes de Python que usa la búsqueda por significado.
+# Instalar con:  python -m pip install -r requirements.txt
+fastembed==0.10.0
+numpy

@@ -1,0 +1,28 @@
+{
+  "cleanupPeriodDays": 3650,
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{PYTHON}} -I {{MEMORIA}}/scripts/guardar_turno.py",
+            "timeout": 60,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{PYTHON}} -I {{MEMORIA}}/scripts/cargar_resumen.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+# Qué se sube a GitHub y qué no.
+#
+# Regla de seguridad: TODO queda fuera, salvo lo que se nombra abajo con "!".
+# Así, si algún día aparece un archivo nuevo con conversaciones, no se sube por accidente.
+/*
+!/.gitignore
+!/LEEME.md
+!/requirements.txt
+!/scripts/
+!/skills/
+!/tareas-programadas/
+!/config/
+!/config.ejemplo.json
+
+# resumen.md, config.json y las conversaciones son de cada persona: nunca se suben.
+# Este repositorio es público.
+
+# Segunda llave: esto nunca se sube, aunque quede dentro de una carpeta permitida.
+# config.json tiene el nombre de la persona; en GitHub va solo config.ejemplo.json.
+config.json
+tareas-para-crear.txt
+archivo/
+modelos/
+estado/
+memoria.db*
+*.db
+*.db-*
+*.sqlite*
+*.log
+*.jsonl
+__pycache__/
+*.pyc

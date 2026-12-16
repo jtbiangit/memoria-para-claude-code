@@ -1,0 +1,120 @@
+"""Piezas compartidas del sistema de memoria de Claude Code.
+
+Todo vive en ~/.claude/memoria:
+  archivo/AAAA-MM/*.md  conversaciones guardadas (fuente de verdad, legible)
+  memoria.db            índice de búsqueda (se puede reconstruir desde archivo/)
+  resumen.md            lo importante, máx. 2.000 caracteres, se carga en cada sesión
+  config.json           datos de la persona (su nombre); lo crea instalar.py
+  estado/               marcas internas (hasta dónde se leyó cada conversación)
+  errores.log           fallos de los scripts (los hooks nunca bloquean a Claude)
+"""
+import datetime as dt
+import json
+import os
+import sqlite3
+import sys
+import traceback
+from pathlib import Path
+
+MEM = Path(os.environ.get("MEMORIA_DIR") or (Path.home() / ".claude" / "memoria"))
+ARCHIVO = MEM / "archivo"
+ESTADO = MEM / "estado"
+DB = MEM / "memoria.db"
+RESUMEN = MEM / "resumen.md"
+LOG = MEM / "errores.log"
+CONFIG = MEM / "config.json"
+
+
+def leer_config() -> dict:
+    """Lee config.json. Si falta o está mal escrito, devuelve {} (nunca se cae)."""
+    try:
+        datos = json.loads(CONFIG.read_text(encoding="utf-8-sig"))
+        return datos if isinstance(datos, dict) else {}
+    except Exception:
+        return {}
+
+
+# Nombre de la persona dueña de esta memoria (se usa en los textos y en el archivo).
+NOMBRE = str(leer_config().get("nombre") or "").strip() or "Usuario"
+
+MODELOS = Path(os.environ.get("MEMORIA_MODELOS") or (MEM / "modelos"))
+MODELO = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+
+LIMITE_RESUMEN = 2000   # caracteres del resumen que se cargan al iniciar sesión
+LIMITE_TEXTO = 6000     # caracteres máximos por mensaje guardado en el archivo
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS turnos(
+  id       INTEGER PRIMARY KEY,
+  uid      TEXT UNIQUE NOT NULL,
+  ts       TEXT NOT NULL,
+  sesion   TEXT,
+  proyecto TEXT,
+  rol      TEXT,
+  archivo  TEXT,
+  linea    INTEGER,
+  texto    TEXT NOT NULL
+);
+CREATE VIRTUAL TABLE IF NOT EXISTS turnos_fts USING fts5(
+  texto, content='turnos', content_rowid='id',
+  tokenize='unicode61 remove_diacritics 2'
+);
+CREATE TRIGGER IF NOT EXISTS turnos_ai AFTER INSERT ON turnos BEGIN
+  INSERT INTO turnos_fts(rowid, texto) VALUES (new.id, new.texto);
+END;
+CREATE TABLE IF NOT EXISTS fragmentos(
+  id       INTEGER PRIMARY KEY,
+  turno_id INTEGER NOT NULL,
+  idx      INTEGER NOT NULL,
+  texto    TEXT NOT NULL,
+  vector   BLOB NOT NULL,
+  UNIQUE(turno_id, idx)
+);
+DROP TRIGGER IF EXISTS turnos_ad;
+CREATE TRIGGER IF NOT EXISTS turnos_borrar AFTER DELETE ON turnos BEGIN
+  INSERT INTO turnos_fts(turnos_fts, rowid, texto) VALUES ('delete', old.id, old.texto);
+  DELETE FROM fragmentos WHERE turno_id = old.id;
+END;
+"""
+
+
+def ahora() -> str:
+    return dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def log_error(contexto: str) -> None:
+    """Anota el error en errores.log sin dejar que nada se caiga."""
+    try:
+        MEM.mkdir(parents=True, exist_ok=True)
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write(f"[{ahora()}] {contexto}\n{traceback.format_exc()}\n")
+    except Exception:
+        pass
+
+
+def leer_stdin() -> dict:
+    try:
+        data = sys.stdin.buffer.read()
+    except Exception:
+        return {}
+    if not data.strip():
+        return {}
+    return json.loads(data.decode("utf-8-sig"))
+
+
+def conectar() -> sqlite3.Connection:
+    MEM.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(DB, timeout=20, isolation_level=None)
+    con.execute("PRAGMA journal_mode=WAL")
+    con.executescript(SCHEMA)
+    return con
+
+
+def escribir_marca(nombre: str, texto: str) -> None:
+    ESTADO.mkdir(parents=True, exist_ok=True)
+    (ESTADO / nombre).write_text(texto, encoding="utf-8")
+
+
+def leer_marca(nombre: str) -> str:
+    p = ESTADO / nombre
+    return p.read_text(encoding="utf-8").strip() if p.exists() else ""
