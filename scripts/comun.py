@@ -6,6 +6,9 @@ Todo vive en ~/.claude/memoria:
   resumen.md            lo importante, máx. 2.000 caracteres, se carga en cada sesión
   rumbo.md              misión, metas y prioridades, máx. 1.500 caracteres, se carga en cada sesión
   decisiones.md         registro permanente de decisiones (solo se agregan líneas)
+  entidades/            wiki: una página por proyecto, persona o tema, más indice.md
+                        (el índice se carga en cada sesión; las páginas se leen cuando hacen falta)
+  revisiones/           informes de la revisión semanal (los deja el sueño semanal)
   config.json           datos de la persona (su nombre); lo crea instalar.py
   estado/               marcas internas (hasta dónde se leyó cada conversación)
   errores.log           fallos de los scripts (los hooks nunca bloquean a Claude)
@@ -27,6 +30,10 @@ RUMBO = MEM / "rumbo.md"            # misión, metas y prioridades (lo arma /ent
 DECISIONES = MEM / "decisiones.md"  # registro permanente de decisiones: solo se agregan líneas
 LOG = MEM / "errores.log"
 CONFIG = MEM / "config.json"
+ENTIDADES = MEM / "entidades"       # wiki: una página por proyecto, persona o tema
+INDICE = ENTIDADES / "indice.md"    # índice de la wiki: se carga en cada sesión
+PLANTILLA_PAGINA = ENTIDADES / "_plantilla.md"  # forma de una página nueva
+REVISIONES = MEM / "revisiones"     # informes de la revisión semanal
 
 
 def leer_config() -> dict:
@@ -46,6 +53,7 @@ MODELO = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
 LIMITE_RESUMEN = 2000   # caracteres del resumen que se cargan al iniciar sesión
 LIMITE_RUMBO = 1500     # caracteres del rumbo que se cargan al iniciar sesión
+LIMITE_INDICE = 1500    # caracteres del índice de la wiki que se cargan al iniciar sesión
 LIMITE_TEXTO = 6000     # caracteres máximos por mensaje guardado en el archivo
 
 SCHEMA = """

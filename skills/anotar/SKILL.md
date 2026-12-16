@@ -45,12 +45,19 @@ Si lo anotado es una **decisión o acuerdo** (no un simple recordatorio), agrega
 - Si la decisión cambia una anterior, agrega la nueva y termina con "Reemplaza a la del AAAA-MM-DD."
 - Si el archivo no existe, créalo con el título `# Registro de decisiones · {{NOMBRE}}`.
 
-## 5. Confirmar
+## 5. Llevarlo a la wiki
 
-Muestra la línea tal como quedó, en qué sección, y cuántos caracteres tiene ahora el resumen (de 2.000). Si también la registraste en `decisiones.md`, dilo.
+Si lo anotado es de un proyecto, persona o tema que tiene página en la wiki (`{{MEMORIA_WIN}}\entidades\indice.md`):
+- Agrega una línea **al final** del «Registro» de esa página: `- AAAA-MM-DD · qué pasó o cambió (fuente: /anotar)`. Nunca borres ni edites líneas anteriores del registro.
+- Si cambia lo vigente, reescribe la línea que corresponda del «Estado actual» y cambia la fecha de «Actualizado».
+- Si el tema no tiene página y va a seguir, ofrece crearla con la forma de `entidades\_plantilla.md` y agregar su línea al índice.
+
+## 6. Confirmar
+
+Muestra la línea tal como quedó, en qué sección, y cuántos caracteres tiene ahora el resumen (de 2.000). Si también la registraste en `decisiones.md` o en una página de la wiki, dilo.
 
 ## Reglas
 
 - No anotes datos personales sensibles de estudiantes, apoderados, donantes u otras personas (RUT, teléfonos, direcciones, salud), ni contraseñas, claves o tokens. Si lo piden, explica por qué no y anota la decisión sin el dato.
-- No borres líneas ajenas al tema sin preguntar. En `decisiones.md` no borres nunca nada.
+- No borres líneas ajenas al tema sin preguntar. En `decisiones.md` y en el «Registro» de las páginas de la wiki no borres nunca nada.
 - Una línea por tema. Nada de párrafos.

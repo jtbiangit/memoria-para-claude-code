@@ -9,7 +9,7 @@ Qué hace, en orden:
   2. Pide el nombre de la persona (o lo toma de --nombre) y lo guarda en config.json.
   3. Instala los paquetes de requirements.txt.
   4. Baja a modelos/ el modelo para buscar por significado (~240 MB, una sola vez).
-  5. Crea el índice, resumen.md y decisiones.md, si no existen.
+  5. Crea el índice, resumen.md, decisiones.md y la wiki (entidades/), si no existen.
   6. Si la persona quiere, importa las conversaciones de Claude Code que ya tiene.
   7. Copia /recordar, /anotar, /entrevista y /terminado a ~/.claude/skills/ con su
      nombre y sus rutas.
@@ -35,8 +35,8 @@ from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
-from comun import (CONFIG, DECISIONES, ESTADO, MEM, RESUMEN, conectar,  # noqa: E402
-                   leer_config)
+from comun import (CONFIG, DECISIONES, ENTIDADES, ESTADO, INDICE, MEM,  # noqa: E402
+                   PLANTILLA_PAGINA, RESUMEN, conectar, leer_config)
 from plantillas import recorrer, rellenar, valores  # noqa: E402
 
 CLAUDE = Path.home() / ".claude"
@@ -209,7 +209,7 @@ def bajar_modelo(paquetes_ok: bool) -> None:
 
 
 def crear_indice_y_resumen(nombre: str) -> None:
-    paso(5, "Índice de búsqueda, resumen y registro de decisiones")
+    paso(5, "Índice de búsqueda, resumen, registro de decisiones y wiki")
     try:
         conectar().close()
     except Exception as e:
@@ -230,6 +230,7 @@ def crear_indice_y_resumen(nombre: str) -> None:
             "para siempre; el resumen se poda cada semana, este archivo no.\n",
             encoding="utf-8", newline="\n")
         ok("decisiones.md creado (registro permanente de decisiones)")
+    crear_wiki(nombre)
     if RESUMEN.exists():
         ok("resumen.md ya existía: no se tocó")
         return
@@ -241,6 +242,34 @@ def crear_indice_y_resumen(nombre: str) -> None:
         "/recordar busca en ellas y /anotar agrega líneas a este resumen.\n",
         encoding="utf-8", newline="\n")
     ok("resumen.md creado. Se carga al abrir cada sesión de Claude Code")
+
+
+def crear_wiki(nombre: str) -> None:
+    """Crea entidades/ con su índice y la plantilla de página. Nunca pisa lo que ya hay."""
+    ENTIDADES.mkdir(parents=True, exist_ok=True)
+    if not PLANTILLA_PAGINA.exists():
+        PLANTILLA_PAGINA.write_text(
+            "# Nombre de la página\n"
+            "Tipo: proyecto | persona | área | tema · Carpeta o enlace: (si hay) · "
+            "Actualizado: AAAA-MM-DD\n\n"
+            "## Estado actual\n"
+            "Lo vigente hoy. Se reescribe cuando algo cambia: qué es, en qué está, qué sigue "
+            "y quién participa.\n- …\n\n"
+            "## Registro\n"
+            "Historial. Solo se agregan líneas al final; nunca se borran ni se editan.\n"
+            "Formato: - AAAA-MM-DD · qué pasó o cambió (fuente: archivo o conversación)\n",
+            encoding="utf-8", newline="\n")
+    if INDICE.exists():
+        ok("Wiki (entidades/indice.md) ya existía: no se tocó")
+        return
+    INDICE.write_text(
+        f"# Índice de la wiki · {nombre}\n"
+        "Una línea por página. Formato: - [Nombre](archivo.md) · estado (activo, pausado o "
+        "cerrado) · de qué se trata. Máximo 1.500 caracteres.\n\n"
+        "## Proyectos\n\n## Personas\n\n## Áreas y temas\n",
+        encoding="utf-8", newline="\n")
+    ok("Wiki creada en entidades/: el índice se carga al abrir cada sesión y Claude "
+       "agrega páginas a medida que aparecen proyectos")
 
 
 def importar(args, config: dict) -> None:

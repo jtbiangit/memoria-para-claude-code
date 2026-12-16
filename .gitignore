@@ -12,8 +12,8 @@
 !/config/
 !/config.ejemplo.json
 
-# resumen.md, rumbo.md, decisiones.md, config.json y las conversaciones son de cada
-# persona: nunca se suben.
+# resumen.md, rumbo.md, decisiones.md, la wiki (entidades/), las revisiones, config.json y
+# las conversaciones son de cada persona: nunca se suben.
 # Este repositorio es público.
 
 # Segunda llave: esto nunca se sube, aunque quede dentro de una carpeta permitida.
@@ -23,6 +23,8 @@ rumbo.md
 decisiones.md
 resumen.md
 tareas-para-crear.txt
+entidades/
+revisiones/
 archivo/
 modelos/
 estado/

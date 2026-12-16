@@ -9,9 +9,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from comun import (ARCHIVO, CONFIG, DB, DECISIONES, LIMITE_RESUMEN,  # noqa: E402
-                   LIMITE_RUMBO, LOG, MEM, NOMBRE, RESUMEN, RUMBO, conectar,
-                   leer_config, leer_marca)
+from comun import (ARCHIVO, CONFIG, DB, DECISIONES, ENTIDADES, INDICE,  # noqa: E402
+                   LIMITE_INDICE, LIMITE_RESUMEN, LIMITE_RUMBO, LOG, MEM, NOMBRE,
+                   RESUMEN, REVISIONES, RUMBO, conectar, leer_config, leer_marca)
 
 SETTINGS = Path.home() / ".claude" / "settings.json"
 SKILLS = Path.home() / ".claude" / "skills"
@@ -146,6 +146,49 @@ def main() -> None:
     else:
         print("Decisiones registradas:        NO existe decisiones.md")
         alertas.append("No existe decisiones.md: correr scripts/instalar.py.")
+
+    # Wiki por proyecto (entidades/)
+    if INDICE.exists():
+        texto_indice = INDICE.read_text(encoding="utf-8")
+        largo_indice = len(texto_indice.strip())
+        paginas = sorted(p for p in ENTIDADES.glob("*.md")
+                         if p.name != INDICE.name and not p.name.startswith("_"))
+        # Solo cuentan las líneas de la lista ("- [Nombre](pagina.md) · …"), no el ejemplo del título.
+        enlaces = set(re.findall(r"^\s*- \[[^\]]*\]\(([^)\s#]+\.md)\)", texto_indice, re.M))
+        print(f"\nWiki:                          {len(paginas)} páginas · índice "
+              f"{largo_indice} / {LIMITE_INDICE} caracteres")
+        if largo_indice > LIMITE_INDICE:
+            alertas.append("Wiki: el índice pasa de 1.500 caracteres: se está cortando.")
+        rotos = sorted(e for e in enlaces if not (ENTIDADES / e).exists())
+        if rotos:
+            alertas.append(f"Wiki: el índice apunta a páginas que no existen: {', '.join(rotos)}.")
+        sin_indice = [p.name for p in paginas if p.name not in enlaces]
+        if sin_indice:
+            alertas.append(f"Wiki: páginas sin línea en el índice: {', '.join(sin_indice)}.")
+        sin_partes = [p.name for p in paginas
+                      if not all(s in p.read_text(encoding="utf-8")
+                                 for s in ("## Estado actual", "## Registro"))]
+        if sin_partes:
+            alertas.append("Wiki: páginas sin «## Estado actual» o «## Registro»: "
+                           f"{', '.join(sin_partes)}.")
+    else:
+        print("\nWiki:                          NO existe entidades/indice.md")
+        alertas.append("No existe la wiki (entidades/indice.md): correr scripts/instalar.py.")
+
+    # Revisión semanal (la deja el sueño semanal en revisiones/)
+    revisiones = sorted(REVISIONES.glob("revision_*.md")) if REVISIONES.exists() else []
+    if revisiones:
+        ultima_rev = revisiones[-1].stem.replace("revision_", "")
+        print(f"Última revisión semanal:       {ultima_rev} · {revisiones[-1]}")
+        try:
+            dias_rev = (dt.date.today() - dt.date.fromisoformat(ultima_rev)).days
+            if dias_rev > 14:
+                alertas.append(f"La última revisión semanal es de hace {dias_rev} días: "
+                               "revisar la tarea «Memoria: sueño semanal».")
+        except ValueError:
+            pass
+    else:
+        print("Última revisión semanal:       todavía ninguna (la deja el sueño semanal)")
 
     # Errores
     if LOG.exists() and LOG.stat().st_size:
