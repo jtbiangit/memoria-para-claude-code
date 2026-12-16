@@ -4,17 +4,20 @@ Uso:
   python -I $HOME/.claude/memoria/scripts/buscar.py "¿qué decidimos sobre precios?"
   python -I .../buscar.py "precios" --n 12 --desde 2026-06-01 --hasta 2026-06-30
 
-Combina dos búsquedas: por palabra clave (aproxima plurales y conjugaciones
-recortando las palabras) y por significado (modelo local, ver significado.py).
+Primero muestra las líneas de decisiones.md (registro permanente de decisiones)
+que comparten palabras con la pregunta. Después busca en las conversaciones
+combinando palabra clave (aproxima plurales y conjugaciones recortando las
+palabras) y significado (modelo local, ver significado.py).
 Quien lee los resultados (Claude con /recordar) decide cuáles responden de verdad.
 """
 import argparse
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from comun import MEM, NOMBRE, conectar  # noqa: E402
+from comun import DECISIONES, MEM, NOMBRE, conectar  # noqa: E402
 
 PALABRAS_VACIAS = set("""
 a al algo ante antes como con contra cual cuales cuando de del desde donde dos e el ella
@@ -45,6 +48,46 @@ def consulta_fts(pregunta: str) -> str:
     terminos = [f'"{raiz(p)}"*' if len(p) > 4 and not p.isdigit() else f'"{p}"'
                 for p in utiles]
     return " OR ".join(dict.fromkeys(terminos))
+
+
+# En decisiones.md todas las líneas son decisiones: estas palabras no distinguen nada.
+VACIAS_DECISION = set("""
+decidimos decidio decidi decidir decidido decidida decision decisiones acordamos acordo
+acuerdo acuerdos quedamos quedo definimos definio resolvimos
+""".split())
+
+
+def sin_tildes(texto: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", texto.lower())
+                   if unicodedata.category(c) != "Mn")
+
+
+def por_decisiones(pregunta, limite, desde, hasta):
+    """Líneas de decisiones.md que comparten palabras con la pregunta.
+
+    Devuelve [(línea_número, texto, coincidencias)], las que más coinciden primero.
+    """
+    if not DECISIONES.exists():
+        return []
+    palabras = re.findall(r"\w+", sin_tildes(pregunta), flags=re.U)
+    raices = {raiz(p) for p in palabras
+              if (p.isdigit() or len(p) >= 3) and p not in PALABRAS_VACIAS
+              and p not in VACIAS_DECISION}
+    if not raices:
+        return []
+    hallazgos = []
+    for n, linea in enumerate(DECISIONES.read_text(encoding="utf-8").splitlines(), 1):
+        if not linea.startswith("- "):
+            continue
+        fecha = linea[2:12]
+        if (desde and fecha < desde) or (hasta and fecha > hasta):
+            continue
+        texto = set(re.findall(r"\w+", sin_tildes(linea), flags=re.U))
+        puntos = sum(1 for r in raices if any(w.startswith(r) for w in texto))
+        if puntos:
+            hallazgos.append((n, linea[2:].strip(), puntos))
+    hallazgos.sort(key=lambda h: (-h[2], -h[0]))   # más coincidencias; a igualdad, la más nueva
+    return hallazgos[:limite]
 
 
 def por_palabra_clave(con, pregunta, limite, desde, hasta):
@@ -113,10 +156,18 @@ def main() -> None:
     con.close()
     resultados = fusionar(listas)[:a.n]
 
+    decisiones = por_decisiones(a.pregunta, 5, a.desde, a.hasta)
+
     print(f'Búsqueda: "{a.pregunta}"')
     print(f"Modo: {modo}\n")
+    if decisiones:
+        print(f"DECISIONES REGISTRADAS ({DECISIONES.name}; si se contradicen, manda la más nueva)")
+        for n, linea, puntos in decisiones:
+            print(f"   {DECISIONES.as_posix()}:{n}  ({puntos} palabra{'s' if puntos > 1 else ''})")
+            print(f"   {linea}\n")
+        print("CONVERSACIONES")
     if not resultados:
-        print("SIN RESULTADOS")
+        print("SIN RESULTADOS" + (" en las conversaciones" if decisiones else ""))
         return
     for i, (fila, fuentes, sim) in enumerate(resultados, 1):
         _, ts, proyecto, rol, archivo, linea, frag = fila

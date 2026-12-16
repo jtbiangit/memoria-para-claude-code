@@ -1,6 +1,6 @@
 """Actualiza las copias que se respaldan en GitHub.
 
-Los comandos /recordar y /anotar, las tareas programadas y los hooks viven fuera
+Los comandos /recordar, /anotar, /entrevista y /terminado, las tareas programadas y los hooks viven fuera
 de esta carpeta (en ~/.claude). Este script los copia aquí para que git los vea.
 Córrelo antes de guardar cambios si editaste alguno de ellos.
 
@@ -24,6 +24,8 @@ SCRIPTS_DE_HOOKS = ("guardar_turno.py", "cargar_resumen.py")
 COPIAS = {
     CLAUDE / "skills" / "recordar" / "SKILL.md": MEM / "skills" / "recordar" / "SKILL.md",
     CLAUDE / "skills" / "anotar" / "SKILL.md": MEM / "skills" / "anotar" / "SKILL.md",
+    CLAUDE / "skills" / "entrevista" / "SKILL.md": MEM / "skills" / "entrevista" / "SKILL.md",
+    CLAUDE / "skills" / "terminado" / "SKILL.md": MEM / "skills" / "terminado" / "SKILL.md",
     CLAUDE / "scheduled-tasks" / "memoria-sueno-semanal" / "SKILL.md":
         MEM / "tareas-programadas" / "memoria-sueno-semanal" / "SKILL.md",
     CLAUDE / "scheduled-tasks" / "memoria-estado-mensual" / "SKILL.md":

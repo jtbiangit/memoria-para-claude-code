@@ -1,6 +1,6 @@
 ---
 name: anotar
-description: Agrega una decisión, acuerdo, dato o recordatorio al resumen de memoria permanente de {{NOMBRE}} (~/.claude/memoria/resumen.md, máximo 2.000 caracteres), que se carga al abrir cada sesión de Claude Code. Usar con /anotar <qué>, y cuando diga "anota esto", "anótalo como decisión", "guárdalo en la memoria", "que no se te olvide", "recuérdame…" o acepte tu oferta de agregar algo al resumen.
+description: Agrega una decisión, acuerdo, dato o recordatorio al resumen de memoria permanente de {{NOMBRE}} (~/.claude/memoria/resumen.md, máximo 2.000 caracteres), que se carga al abrir cada sesión de Claude Code, y registra las decisiones para siempre en decisiones.md. Usar con /anotar <qué>, y cuando diga "anota esto", "anótalo como decisión", "guárdalo en la memoria", "que no se te olvide", "recuérdame…" o acepte tu oferta de agregar algo al resumen.
 ---
 
 # Anotar en el resumen
@@ -32,12 +32,25 @@ Edita el archivo y luego cuenta los caracteres:
 
 Si pasa de 2.000, no lo dejes así: propón a {{NOMBRE}} qué acortar o quitar (lo más antiguo o ya cumplido) y hazlo solo con su visto bueno.
 
-## 4. Confirmar
+## 4. Registrar la decisión para siempre
 
-Muestra la línea tal como quedó, en qué sección, y cuántos caracteres tiene ahora el resumen (de 2.000).
+Si lo anotado es una **decisión o acuerdo** (no un simple recordatorio), agrega también una línea **al final** de `{{MEMORIA_WIN}}\decisiones.md`, con esta forma:
+
+```
+- AAAA-MM-DD · Tema: qué se decidió. Por qué: … (solo si se dijo)
+```
+
+`decisiones.md` es el registro permanente: el resumen se poda cada semana, este archivo no. Por eso:
+- **Nunca** borres ni edites líneas anteriores. Solo se agregan líneas al final.
+- Si la decisión cambia una anterior, agrega la nueva y termina con "Reemplaza a la del AAAA-MM-DD."
+- Si el archivo no existe, créalo con el título `# Registro de decisiones · {{NOMBRE}}`.
+
+## 5. Confirmar
+
+Muestra la línea tal como quedó, en qué sección, y cuántos caracteres tiene ahora el resumen (de 2.000). Si también la registraste en `decisiones.md`, dilo.
 
 ## Reglas
 
 - No anotes datos personales sensibles de estudiantes, apoderados, donantes u otras personas (RUT, teléfonos, direcciones, salud), ni contraseñas, claves o tokens. Si lo piden, explica por qué no y anota la decisión sin el dato.
-- No borres líneas ajenas al tema sin preguntar.
+- No borres líneas ajenas al tema sin preguntar. En `decisiones.md` no borres nunca nada.
 - Una línea por tema. Nada de párrafos.

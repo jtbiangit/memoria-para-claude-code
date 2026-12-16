@@ -9,9 +9,10 @@ Qué hace, en orden:
   2. Pide el nombre de la persona (o lo toma de --nombre) y lo guarda en config.json.
   3. Instala los paquetes de requirements.txt.
   4. Baja a modelos/ el modelo para buscar por significado (~240 MB, una sola vez).
-  5. Crea el índice y resumen.md, si no existen.
+  5. Crea el índice, resumen.md y decisiones.md, si no existen.
   6. Si la persona quiere, importa las conversaciones de Claude Code que ya tiene.
-  7. Copia /recordar y /anotar a ~/.claude/skills/ con su nombre y sus rutas.
+  7. Copia /recordar, /anotar, /entrevista y /terminado a ~/.claude/skills/ con su
+     nombre y sus rutas.
   8. Agrega los hooks y cleanupPeriodDays a ~/.claude/settings.json sin borrar
      nada de lo que ya hay.
   9. Deja listo el texto para crear las dos tareas programadas en la app de Claude.
@@ -34,7 +35,8 @@ from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
-from comun import CONFIG, ESTADO, MEM, RESUMEN, conectar, leer_config  # noqa: E402
+from comun import (CONFIG, DECISIONES, ESTADO, MEM, RESUMEN, conectar,  # noqa: E402
+                   leer_config)
 from plantillas import recorrer, rellenar, valores  # noqa: E402
 
 CLAUDE = Path.home() / ".claude"
@@ -207,7 +209,7 @@ def bajar_modelo(paquetes_ok: bool) -> None:
 
 
 def crear_indice_y_resumen(nombre: str) -> None:
-    paso(5, "Índice de búsqueda y resumen")
+    paso(5, "Índice de búsqueda, resumen y registro de decisiones")
     try:
         conectar().close()
     except Exception as e:
@@ -215,10 +217,22 @@ def crear_indice_y_resumen(nombre: str) -> None:
         print("      instala Python 3.11 con 'winget install Python.Python.3.11' y vuelve a intentarlo.")
         sys.exit(1)
     ok("Índice listo (memoria.db)")
+    hoy = dt.date.today().isoformat()
+    if DECISIONES.exists():
+        ok("decisiones.md ya existía: no se tocó")
+    else:
+        DECISIONES.write_text(
+            f"# Registro de decisiones · {nombre}\n"
+            "Registro permanente: solo se agregan líneas al final, nunca se borran ni se editan.\n"
+            "Si una decisión cambia, se agrega una línea nueva que dice a cuál reemplaza.\n"
+            "Formato: - AAAA-MM-DD · Tema: qué se decidió. Por qué: … (si se sabe)\n\n"
+            f"- {hoy} · Memoria de Claude Code: instalada. /anotar registra aquí cada decisión "
+            "para siempre; el resumen se poda cada semana, este archivo no.\n",
+            encoding="utf-8", newline="\n")
+        ok("decisiones.md creado (registro permanente de decisiones)")
     if RESUMEN.exists():
         ok("resumen.md ya existía: no se tocó")
         return
-    hoy = dt.date.today().isoformat()
     RESUMEN.write_text(
         f"# Resumen de memoria · {nombre}\n"
         "Solo lo importante (decisiones, acuerdos, pendientes). Máximo 2.000 caracteres.\n\n"
@@ -259,8 +273,8 @@ def importar(args, config: dict) -> None:
 
 
 def instalar_skills(v: dict) -> None:
-    paso(7, "Comandos /recordar y /anotar")
-    for nombre in ("recordar", "anotar"):
+    paso(7, "Comandos /recordar, /anotar, /entrevista y /terminado")
+    for nombre in ("recordar", "anotar", "entrevista", "terminado"):
         plantilla = (MEM / "skills" / nombre / "SKILL.md").read_text(encoding="utf-8-sig")
         destino = CLAUDE / "skills" / nombre / "SKILL.md"
         resultado = escribir_si_cambia(destino, rellenar(plantilla, v))
@@ -418,7 +432,9 @@ Próximos pasos:
     funcionar en las sesiones nuevas.
  2. Crea las dos tareas programadas: abre {TEXTO_TAREAS.name} (está en
     {MEM}), copia todo el texto y pégalo en una sesión nueva de Claude Code.
- 3. Conversa un poco con Claude y después revisa que todo esté bien con:
+ 3. Escribe /entrevista en Claude Code para armar tu rumbo (tu misión, metas y
+    prioridades). Claude lo lee al empezar cada sesión.
+ 4. Conversa un poco con Claude y después revisa que todo esté bien con:
       python -I $HOME\\.claude\\memoria\\scripts\\estado.py
     Tiene que terminar en "TODO BIEN".""")
 

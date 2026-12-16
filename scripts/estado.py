@@ -4,12 +4,14 @@ Uso:  python -I $HOME/.claude/memoria/scripts/estado.py
 """
 import datetime as dt
 import json
+import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from comun import (ARCHIVO, CONFIG, DB, LIMITE_RESUMEN, LOG, MEM,  # noqa: E402
-                   NOMBRE, RESUMEN, conectar, leer_config, leer_marca)
+from comun import (ARCHIVO, CONFIG, DB, DECISIONES, LIMITE_RESUMEN,  # noqa: E402
+                   LIMITE_RUMBO, LOG, MEM, NOMBRE, RESUMEN, RUMBO, conectar,
+                   leer_config, leer_marca)
 
 SETTINGS = Path.home() / ".claude" / "settings.json"
 SKILLS = Path.home() / ".claude" / "skills"
@@ -48,13 +50,13 @@ def main() -> None:
     if not (ok_guardar and ok_cargar):
         alertas.append("Falta un hook en ~/.claude/settings.json.")
 
-    # Comandos /recordar y /anotar
+    # Comandos
     faltan = []
-    for nombre in ("recordar", "anotar"):
+    for nombre in ("recordar", "anotar", "entrevista", "terminado"):
         skill = SKILLS / nombre / "SKILL.md"
         if not skill.exists() or "{{" in skill.read_text(encoding="utf-8"):
             faltan.append("/" + nombre)
-    print(f"Comandos /recordar y /anotar:  {'NO: ' + ', '.join(faltan) if faltan else 'sí'}")
+    print(f"Comandos (4):                  {'NO: ' + ', '.join(faltan) if faltan else 'sí'}")
     if faltan:
         alertas.append(f"Faltan o están incompletos {', '.join(faltan)} en ~/.claude/skills: "
                        "correr scripts/instalar.py.")
@@ -118,6 +120,32 @@ def main() -> None:
         print("\nResumen:                       no existe")
         alertas.append("No existe resumen.md.")
     print(f"Última carga del resumen:      {leer_marca('ultima_carga.txt') or '—'}")
+
+    # Rumbo (no es obligatorio: solo avisa)
+    if RUMBO.exists():
+        texto_rumbo = RUMBO.read_text(encoding="utf-8").strip()
+        m = re.search(r"Actualizado:\s*(\d{4}-\d{2}-\d{2})", texto_rumbo)
+        edad = ""
+        if m:
+            dias_rumbo = (dt.date.today() - dt.date.fromisoformat(m.group(1))).days
+            edad = f" · actualizado hace {dias_rumbo} días"
+            if dias_rumbo > 90:
+                edad += " (conviene repasarlo con /entrevista)"
+        print(f"Rumbo:                         {len(texto_rumbo)} / {LIMITE_RUMBO} caracteres{edad}")
+        if len(texto_rumbo) > LIMITE_RUMBO:
+            alertas.append("El rumbo pasa de 1.500 caracteres: se está cortando.")
+    else:
+        print("Rumbo:                         todavía no existe (se arma con /entrevista)")
+
+    # Registro de decisiones
+    if DECISIONES.exists():
+        lineas_dec = [l for l in DECISIONES.read_text(encoding="utf-8").splitlines()
+                      if l.startswith("- ")]
+        ultima = lineas_dec[-1][2:12] if lineas_dec else "—"
+        print(f"Decisiones registradas:        {len(lineas_dec)} · la última del {ultima}")
+    else:
+        print("Decisiones registradas:        NO existe decisiones.md")
+        alertas.append("No existe decisiones.md: correr scripts/instalar.py.")
 
     # Errores
     if LOG.exists() and LOG.stat().st_size:

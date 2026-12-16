@@ -3,7 +3,9 @@
 Hace que Claude Code se acuerde de tus conversaciones anteriores:
 - **Guarda cada conversación** en tu computador, en archivos que se pueden leer.
 - **`/recordar <pregunta>`** busca en todo lo conversado, por palabra clave y por significado, y responde con la fecha y el archivo de donde lo sacó. Si no encuentra nada, lo dice.
-- **`/anotar <algo>`** agrega una decisión o un recordatorio a un **resumen corto** (máx. 2.000 caracteres) que Claude lee al empezar cada sesión.
+- **`/anotar <algo>`** agrega una decisión o un recordatorio a un **resumen corto** (máx. 2.000 caracteres) que Claude lee al empezar cada sesión. Las decisiones quedan además para siempre en un **registro de decisiones** (`decisiones.md`), que `/recordar` revisa primero.
+- **`/entrevista`** te hace preguntas y arma tu **rumbo** (`rumbo.md`, máx. 1.500 caracteres): tu misión, metas, proyectos activos, desafíos y cómo prefieres trabajar. Claude lo lee al empezar cada sesión, así sabe hacia dónde vas y no solo lo que decidiste.
+- **`/terminado`**: en tareas grandes, Claude define al inicio de 3 a 5 criterios comprobables de "listo" y al final revisa cada uno con evidencia antes de decir que terminó.
 - Dos **tareas programadas** limpian el resumen cada semana y revisan cada mes que todo funcione.
 
 Cada persona tiene **su propia memoria, separada**, en su propio computador. Nada sale de tu computador: el modelo que busca por significado funciona sin internet. Lo único que hay en este repositorio es el código, nunca conversaciones.
@@ -56,13 +58,16 @@ Todo se escribe en **PowerShell** (búscalo en el menú Inicio). Copia cada lín
    ```
    Tiene que terminar en "TODO BIEN". Prueba también `/recordar` y `/anotar` en Claude Code.
 
+7. **Arma tu rumbo.** En Claude Code escribe `/entrevista` y contesta las preguntas. Toma unos 10 minutos.
+
 También puedes abrir Claude Code y pedirle: "instala la memoria siguiendo el LEEME de ~/.claude/memoria".
 
 ### Qué hace `instalar.py`
 - Guarda tu nombre en `config.json`.
 - Instala los paquetes de Python y baja el modelo de búsqueda a `modelos/`.
 - Crea tu `resumen.md` y, si quieres, agrega tus conversaciones anteriores.
-- Copia `/recordar` y `/anotar` a `~/.claude/skills/` con tu nombre y tus rutas.
+- Crea `decisiones.md` (el registro de decisiones), si no existe.
+- Copia `/recordar`, `/anotar`, `/entrevista` y `/terminado` a `~/.claude/skills/` con tu nombre y tus rutas.
 - Agrega los dos hooks y `cleanupPeriodDays` a `~/.claude/settings.json`, **sin borrar** nada de lo que ya tenías. Si `cleanupPeriodDays` ya existía, lo deja como estaba.
 - Antes de cambiar un archivo que ya existía, guarda una copia en `estado\respaldos\`.
 
@@ -79,14 +84,16 @@ Lo puedes correr las veces que quieras: no duplica nada ni borra tu memoria.
   ```
   python -I scripts\instalar.py
   ```
-- **Si lo bajaste como ZIP:** baja un ZIP nuevo y reemplaza solo las carpetas `scripts`, `skills`, `tareas-programadas` y `config`, y los archivos `LEEME.md` y `requirements.txt`. No toques `archivo`, `memoria.db`, `resumen.md` ni `config.json`. Después corre `instalar.py` como en el paso 3.
+- **Si lo bajaste como ZIP:** baja un ZIP nuevo y reemplaza solo las carpetas `scripts`, `skills`, `tareas-programadas` y `config`, y los archivos `LEEME.md` y `requirements.txt`. No toques `archivo`, `memoria.db`, `resumen.md`, `rumbo.md`, `decisiones.md` ni `config.json`. Después corre `instalar.py` como en el paso 3.
 
 `instalar.py` mantiene tu nombre, tu memoria y tu configuración. Si las tareas programadas cambiaron, vuelve a crearlas con el texto nuevo de `tareas-para-crear.txt` (pídele a Claude que reemplace las antiguas).
 
 ## Usar
 - `/recordar ¿qué decidimos sobre…?`: busca en tus conversaciones. También funciona si preguntas "¿te acuerdas de…?" sin escribir `/recordar`.
-- `/anotar <decisión>` o "anota esto": agrega una línea al resumen.
-- Tareas programadas: "Memoria: sueño semanal" (viernes 16:00) ordena el resumen y "Memoria: revisión mensual de estado" (día 1, 9:00) revisa que todo funcione. Corren mientras la app de Claude está abierta.
+- `/anotar <decisión>` o "anota esto": agrega una línea al resumen y, si es una decisión, también al final de `decisiones.md`.
+- `/entrevista`: arma o pone al día tu rumbo. Conviene repetirla cuando cambien tus metas o cada tres meses (`estado.py` avisa si tiene más de 90 días).
+- `/terminado`: Claude lo usa solo en tareas grandes. También puedes escribirlo tú, al empezar ("define los criterios") o al final ("¿quedó todo?").
+- Tareas programadas: "Memoria: sueño semanal" (viernes 16:00) registra en `decisiones.md` las decisiones de la semana y después ordena el resumen y "Memoria: revisión mensual de estado" (día 1, 9:00) revisa que todo funcione. Corren mientras la app de Claude está abierta.
 
 Comandos a mano, en PowerShell:
 ```
@@ -103,14 +110,16 @@ python -I $HOME\.claude\memoria\scripts\importar_historial.py
 |---|---|
 | `archivo/AAAA-MM/*.md` | Cada conversación, legible. Es la fuente de verdad |
 | `resumen.md` | Lo importante, máx. 2.000 caracteres. Se carga al abrir cada sesión |
+| `rumbo.md` | Tu misión, metas, proyectos activos, desafíos y forma de trabajar, máx. 1.500 caracteres. Lo arma `/entrevista` y se carga al abrir cada sesión |
+| `decisiones.md` | Registro permanente de decisiones. Solo se agregan líneas al final; nunca se borran. `/recordar` lo revisa primero |
 | `memoria.db` | Índice de búsqueda. Se puede reconstruir desde `archivo/` |
 | `config.json` | Datos de la persona: su nombre, la ruta de Python y desde cuándo hay conversaciones. Lo crea `instalar.py` |
 | `config.ejemplo.json` | Ejemplo de `config.json`, para que se vea qué lleva |
 | `estado/` | Marcas internas (hasta dónde se leyó cada conversación, última carga, último guardado) y `respaldos/` |
 | `errores.log` | Fallos de los scripts. Los hooks nunca bloquean a Claude |
 | `modelos/` | Modelo local para buscar por significado (`paraphrase-multilingual-MiniLM-L12-v2`, ~240 MB). Se usa sin conexión |
-| `scripts/` | `guardar_turno.py` (hook Stop), `cargar_resumen.py` (hook SessionStart), `buscar.py` y `significado.py` (búsqueda), `importar_historial.py`, `largo_resumen.py`, `estado.py`, `instalar.py` (instalación), `actualizar_copias.py` y `plantillas.py` (respaldo) |
-| `skills/` | Plantillas de los comandos `/recordar` y `/anotar`. Los que funcionan quedan en `~/.claude/skills/` |
+| `scripts/` | `guardar_turno.py` (hook Stop), `cargar_resumen.py` (hook SessionStart: carga resumen y rumbo), `buscar.py` y `significado.py` (búsqueda), `importar_historial.py`, `largo_resumen.py`, `estado.py`, `instalar.py` (instalación), `actualizar_copias.py` y `plantillas.py` (respaldo) |
+| `skills/` | Plantillas de los comandos `/recordar`, `/anotar`, `/entrevista` y `/terminado`. Los que funcionan quedan en `~/.claude/skills/` |
 | `tareas-programadas/` | Plantillas de las instrucciones de las dos tareas programadas. Las que funcionan quedan en `~/.claude/scheduled-tasks/` |
 | `config/settings-memoria.json` | Plantilla de la parte de `~/.claude/settings.json` que usa la memoria: los hooks y `cleanupPeriodDays` |
 | `requirements.txt` | Paquetes de Python que hay que instalar |
