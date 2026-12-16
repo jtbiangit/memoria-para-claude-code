@@ -8,6 +8,7 @@ Primero muestra las líneas de decisiones.md (registro permanente de decisiones)
 que comparten palabras con la pregunta. Después busca en las conversaciones
 combinando palabra clave (aproxima plurales y conjugaciones recortando las
 palabras) y significado (modelo local, ver significado.py).
+Deja fuera las conversaciones de las tareas programadas (--con-tareas las incluye).
 Quien lee los resultados (Claude con /recordar) decide cuáles responden de verdad.
 """
 import argparse
@@ -17,7 +18,7 @@ import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from comun import DECISIONES, MEM, NOMBRE, conectar  # noqa: E402
+from comun import DECISIONES, MEM, NOMBRE, PROYECTO_TAREA, conectar  # noqa: E402
 
 PALABRAS_VACIAS = set("""
 a al algo ante antes como con contra cual cuales cuando de del desde donde dos e el ella
@@ -90,7 +91,7 @@ def por_decisiones(pregunta, limite, desde, hasta):
     return hallazgos[:limite]
 
 
-def por_palabra_clave(con, pregunta, limite, desde, hasta):
+def por_palabra_clave(con, pregunta, limite, desde, hasta, con_tareas=False):
     fts = consulta_fts(pregunta)
     if not fts:
         return []
@@ -99,6 +100,9 @@ def por_palabra_clave(con, pregunta, limite, desde, hasta):
            "FROM turnos_fts JOIN turnos t ON t.id = turnos_fts.rowid "
            "WHERE turnos_fts MATCH ?")
     args = [fts]
+    if not con_tareas:
+        sql += " AND t.proyecto != ?"
+        args.append(PROYECTO_TAREA)
     if desde:
         sql += " AND t.ts >= ?"
         args.append(desde)
@@ -136,10 +140,13 @@ def main() -> None:
     ap.add_argument("--desde", help="AAAA-MM-DD")
     ap.add_argument("--hasta", help="AAAA-MM-DD (incluido)")
     ap.add_argument("--solo-clave", action="store_true", help="sin búsqueda por significado")
+    ap.add_argument("--con-tareas", action="store_true",
+                    help="incluir las conversaciones de las tareas programadas")
     a = ap.parse_args()
 
     con = conectar()
-    listas = {"clave": por_palabra_clave(con, a.pregunta, a.n * 2, a.desde, a.hasta)}
+    listas = {"clave": por_palabra_clave(con, a.pregunta, a.n * 2, a.desde, a.hasta,
+                                         a.con_tareas)}
     modo = "palabra clave"
     if not a.solo_clave:
         try:
@@ -147,7 +154,7 @@ def main() -> None:
             if significado.disponible():
                 significado.indexar_pendientes(con)
                 listas["significado"] = significado.buscar(
-                    con, a.pregunta, a.n * 2, a.desde, a.hasta)
+                    con, a.pregunta, a.n * 2, a.desde, a.hasta, con_tareas=a.con_tareas)
                 modo = "palabra clave + significado"
             else:
                 modo += " (búsqueda por significado: no instalada)"

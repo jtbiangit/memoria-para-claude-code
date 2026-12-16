@@ -9,13 +9,14 @@ Qué hace, en orden:
   2. Pide el nombre de la persona (o lo toma de --nombre) y lo guarda en config.json.
   3. Instala los paquetes de requirements.txt.
   4. Baja a modelos/ el modelo para buscar por significado (~240 MB, una sola vez).
-  5. Crea el índice, resumen.md, decisiones.md y la wiki (entidades/), si no existen.
+  5. Crea el índice, resumen.md, decisiones.md y la wiki (entidades/), si no existen,
+     desde los archivos de inicio/.
   6. Si la persona quiere, importa las conversaciones de Claude Code que ya tiene.
   7. Copia /recordar, /anotar, /entrevista y /terminado a ~/.claude/skills/ con su
      nombre y sus rutas.
   8. Agrega los hooks y cleanupPeriodDays a ~/.claude/settings.json sin borrar
      nada de lo que ya hay.
-  9. Deja listo el texto para crear las dos tareas programadas en la app de Claude.
+  9. Deja listo el texto para crear la tarea programada en la app de Claude.
 
 Se puede correr las veces que se quiera: no duplica nada ni borra la memoria.
 Antes de cambiar un archivo que ya existía, guarda una copia en estado/respaldos/.
@@ -35,8 +36,9 @@ from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
-from comun import (CONFIG, DECISIONES, ENTIDADES, ESTADO, INDICE, MEM,  # noqa: E402
-                   PLANTILLA_PAGINA, RESUMEN, conectar, leer_config)
+from comun import (COMANDOS, CONFIG, DECISIONES, ENTIDADES, ESTADO, INDICE,  # noqa: E402
+                   MEM, PLANTILLA_PAGINA, RESUMEN, SCRIPTS_DE_HOOKS, TAREAS, conectar,
+                   leer_config)
 from plantillas import recorrer, rellenar, valores  # noqa: E402
 
 CLAUDE = Path.home() / ".claude"
@@ -44,13 +46,14 @@ SETTINGS = CLAUDE / "settings.json"
 RESPALDOS = ESTADO / "respaldos"
 TEXTO_TAREAS = MEM / "tareas-para-crear.txt"
 SELLO = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-SCRIPTS_DE_HOOKS = ("guardar_turno.py", "cargar_resumen.py")
-TAREAS = [  # (identificador, título, cron, cuándo)
-    ("memoria-sueno-semanal", "Memoria: sueño semanal", "0 16 * * 5",
-     "todos los viernes a las 16:00"),
-    ("memoria-estado-mensual", "Memoria: revisión mensual de estado", "0 9 1 * *",
-     "el día 1 de cada mes a las 9:00"),
+INICIO = MEM / "inicio"   # archivos de partida: se copian solo si todavía no existen
+ARCHIVOS_INICIO = [  # (archivo de inicio/, destino, para qué sirve)
+    ("decisiones-inicial.md", DECISIONES, "registro permanente de decisiones"),
+    ("plantilla-pagina.md", PLANTILLA_PAGINA, "forma de una página de la wiki"),
+    ("indice-inicial.md", INDICE, "índice de la wiki: se carga al abrir cada sesión"),
+    ("resumen-inicial.md", RESUMEN, "lo general: se carga al abrir cada sesión"),
 ]
+TAREAS_ANTIGUAS = ["memoria-estado-mensual"]   # ya no se usan: avisar si siguen creadas
 TOTAL = 9
 problemas = []
 
@@ -208,68 +211,28 @@ def bajar_modelo(paquetes_ok: bool) -> None:
             "Mientras tanto /recordar busca solo por palabra clave.")
 
 
-def crear_indice_y_resumen(nombre: str) -> None:
+def crear_indice_y_archivos(nombre: str) -> None:
     paso(5, "Índice de búsqueda, resumen, registro de decisiones y wiki")
     try:
-        conectar().close()
+        con = conectar()
     except Exception as e:
         print(f"      No se pudo crear el índice ({e}). Este Python no sirve para la memoria:")
         print("      instala Python 3.11 con 'winget install Python.Python.3.11' y vuelve a intentarlo.")
         sys.exit(1)
-    ok("Índice listo (memoria.db)")
-    hoy = dt.date.today().isoformat()
-    if DECISIONES.exists():
-        ok("decisiones.md ya existía: no se tocó")
-    else:
-        DECISIONES.write_text(
-            f"# Registro de decisiones · {nombre}\n"
-            "Registro permanente: solo se agregan líneas al final, nunca se borran ni se editan.\n"
-            "Si una decisión cambia, se agrega una línea nueva que dice a cuál reemplaza.\n"
-            "Formato: - AAAA-MM-DD · Tema: qué se decidió. Por qué: … (si se sabe)\n\n"
-            f"- {hoy} · Memoria de Claude Code: instalada. /anotar registra aquí cada decisión "
-            "para siempre; el resumen se poda cada semana, este archivo no.\n",
-            encoding="utf-8", newline="\n")
-        ok("decisiones.md creado (registro permanente de decisiones)")
-    crear_wiki(nombre)
-    if RESUMEN.exists():
-        ok("resumen.md ya existía: no se tocó")
-        return
-    RESUMEN.write_text(
-        f"# Resumen de memoria · {nombre}\n"
-        "Solo lo importante (decisiones, acuerdos, pendientes). Máximo 2.000 caracteres.\n\n"
-        "## Decisiones\n"
-        f"- {hoy}: Instalé la memoria de Claude Code: guarda cada conversación, "
-        "/recordar busca en ellas y /anotar agrega líneas a este resumen.\n",
-        encoding="utf-8", newline="\n")
-    ok("resumen.md creado. Se carga al abrir cada sesión de Claude Code")
-
-
-def crear_wiki(nombre: str) -> None:
-    """Crea entidades/ con su índice y la plantilla de página. Nunca pisa lo que ya hay."""
+    from guardar_turno import marcar_tareas_guardadas
+    apartadas = marcar_tareas_guardadas(con)
+    con.close()
+    ok("Índice listo (memoria.db)"
+       + (f"; {apartadas} mensajes de tareas programadas apartados" if apartadas else ""))
+    v = {"NOMBRE": nombre, "HOY": dt.date.today().isoformat()}
     ENTIDADES.mkdir(parents=True, exist_ok=True)
-    if not PLANTILLA_PAGINA.exists():
-        PLANTILLA_PAGINA.write_text(
-            "# Nombre de la página\n"
-            "Tipo: proyecto | persona | área | tema · Carpeta o enlace: (si hay) · "
-            "Actualizado: AAAA-MM-DD\n\n"
-            "## Estado actual\n"
-            "Lo vigente hoy. Se reescribe cuando algo cambia: qué es, en qué está, qué sigue "
-            "y quién participa.\n- …\n\n"
-            "## Registro\n"
-            "Historial. Solo se agregan líneas al final; nunca se borran ni se editan.\n"
-            "Formato: - AAAA-MM-DD · qué pasó o cambió (fuente: archivo o conversación)\n",
-            encoding="utf-8", newline="\n")
-    if INDICE.exists():
-        ok("Wiki (entidades/indice.md) ya existía: no se tocó")
-        return
-    INDICE.write_text(
-        f"# Índice de la wiki · {nombre}\n"
-        "Una línea por página. Formato: - [Nombre](archivo.md) · estado (activo, pausado o "
-        "cerrado) · de qué se trata. Máximo 1.500 caracteres.\n\n"
-        "## Proyectos\n\n## Personas\n\n## Áreas y temas\n",
-        encoding="utf-8", newline="\n")
-    ok("Wiki creada en entidades/: el índice se carga al abrir cada sesión y Claude "
-       "agrega páginas a medida que aparecen proyectos")
+    for origen, destino, para_que in ARCHIVOS_INICIO:
+        if destino.exists():
+            ok(f"{destino.relative_to(MEM).as_posix()} ya existía: no se tocó")
+            continue
+        texto = rellenar((INICIO / origen).read_text(encoding="utf-8-sig"), v)
+        destino.write_text(texto, encoding="utf-8", newline="\n")
+        ok(f"{destino.relative_to(MEM).as_posix()} creado ({para_que})")
 
 
 def importar(args, config: dict) -> None:
@@ -302,8 +265,8 @@ def importar(args, config: dict) -> None:
 
 
 def instalar_skills(v: dict) -> None:
-    paso(7, "Comandos /recordar, /anotar, /entrevista y /terminado")
-    for nombre in ("recordar", "anotar", "entrevista", "terminado"):
+    paso(7, "Comandos " + ", ".join("/" + n for n in COMANDOS))
+    for nombre in COMANDOS:
         plantilla = (MEM / "skills" / nombre / "SKILL.md").read_text(encoding="utf-8-sig")
         destino = CLAUDE / "skills" / nombre / "SKILL.md"
         resultado = escribir_si_cambia(destino, rellenar(plantilla, v))
@@ -402,11 +365,17 @@ def separar_frontmatter(texto: str):
 
 def preparar_tareas(v: dict) -> None:
     paso(9, "Tareas programadas")
+    for tid in TAREAS_ANTIGUAS:
+        if (CLAUDE / "scheduled-tasks" / tid).exists():
+            ojo(f"La tarea programada «{tid}» ya no se usa (la memoria avisa sola al abrir cada "
+                "sesión si algo falla). Pídele a Claude que la borre.")
+    una = len(TAREAS) == 1
     partes = [
-        "Crea estas dos tareas programadas con tu herramienta de tareas programadas. Usa "
-        "exactamente el identificador, el título, el horario, la descripción y las "
-        "instrucciones de cada una, sin cambiar nada. Después muéstrame la lista de mis "
-        "tareas programadas para confirmar que quedaron.\n"]
+        f"Crea {'esta tarea programada' if una else f'estas {len(TAREAS)} tareas programadas'} "
+        "con tu herramienta de tareas programadas. Usa exactamente el identificador, el título, "
+        "el horario, la descripción y las instrucciones, sin cambiar nada. Si ya existe una "
+        "tarea con ese identificador, reemplaza sus instrucciones por estas. Después muéstrame "
+        "la lista de mis tareas programadas para confirmar.\n"]
     for i, (tid, titulo, cron, cuando) in enumerate(TAREAS, 1):
         plantilla = (MEM / "tareas-programadas" / tid / "SKILL.md").read_text(encoding="utf-8-sig")
         descripcion, cuerpo = separar_frontmatter(plantilla)
@@ -441,7 +410,7 @@ def main() -> None:
     config = leer_config()
     nombre = pedir_nombre(args, config)
     bajar_modelo(instalar_paquetes())
-    crear_indice_y_resumen(nombre)
+    crear_indice_y_archivos(nombre)
     importar(args, config)
     v = valores(config)
     instalar_skills(v)
@@ -459,7 +428,7 @@ def main() -> None:
 Próximos pasos:
  1. Cierra Claude (la app o la terminal) y ábrelo de nuevo. La memoria empieza a
     funcionar en las sesiones nuevas.
- 2. Crea las dos tareas programadas: abre {TEXTO_TAREAS.name} (está en
+ 2. Crea la tarea programada (el sueño semanal): abre {TEXTO_TAREAS.name} (está en
     {MEM}), copia todo el texto y pégalo en una sesión nueva de Claude Code.
  3. Escribe /entrevista en Claude Code para armar tu rumbo (tu misión, metas y
     prioridades). Claude lo lee al empezar cada sesión.

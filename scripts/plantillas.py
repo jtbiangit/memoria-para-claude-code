@@ -1,6 +1,6 @@
 r"""Plantillas: cómo se guardan en GitHub las piezas que dependen de cada persona.
 
-Las skills /recordar y /anotar, las tareas programadas y los hooks llevan el
+Los comandos (/recordar, /anotar…), las tareas programadas y los hooks llevan el
 nombre de la persona y rutas de su computador. En el repositorio se guardan
 con estas marcas en su lugar:
 
@@ -11,7 +11,7 @@ con estas marcas en su lugar:
   {{DESDE}}        fecha de la conversación más antigua     (config.json, DD-MM-AAAA)
 
 rellenar() cambia las marcas por los datos de la persona (lo usa instalar.py).
-vaciar() hace lo contrario (lo usa actualizar_copias.py antes de subir a GitHub).
+vaciar() hace lo contrario (lo usa publicar.py antes de subir a GitHub).
 """
 from __future__ import annotations
 

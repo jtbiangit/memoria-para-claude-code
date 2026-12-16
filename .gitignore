@@ -11,6 +11,7 @@
 !/tareas-programadas/
 !/config/
 !/config.ejemplo.json
+!/inicio/
 
 # resumen.md, rumbo.md, decisiones.md, la wiki (entidades/), las revisiones, config.json y
 # las conversaciones son de cada persona: nunca se suben.

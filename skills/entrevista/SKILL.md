@@ -58,7 +58,7 @@ Muéstraselo completo a {{NOMBRE}} y pregunta si lo guardas o cambias algo. **No
 Si existía un rumbo anterior, guarda primero una copia en `{{MEMORIA_WIN}}\estado\respaldos\rumbo_AAAA-MM-DD.md`. Después escribe `rumbo.md` y cuenta los caracteres:
 
 ```
-{{PYTHON}} -I {{MEMORIA}}/scripts/largo_resumen.py --rumbo
+{{PYTHON}} -I {{MEMORIA}}/scripts/estado.py --contar
 ```
 
 Si pasa de 1.500, acórtalo tú (une puntos, quita palabras) y vuelve a mostrar lo que cambiaste.

@@ -11,7 +11,7 @@ import warnings
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from comun import MODELO, MODELOS  # noqa: E402
+from comun import MODELO, MODELOS, PROYECTO_TAREA  # noqa: E402
 
 TAM_TROZO = 450
 SOLAPE = 80
@@ -93,12 +93,15 @@ def indexar_pendientes(con, avisar=None) -> int:
     return total
 
 
-def buscar(con, pregunta, limite, desde=None, hasta=None, minimo=0.30):
+def buscar(con, pregunta, limite, desde=None, hasta=None, minimo=0.30, con_tareas=False):
     """Devuelve filas (id, ts, proyecto, rol, archivo, linea, trozo, similitud), mejor primero."""
     import numpy as np
     sql = ("SELECT f.turno_id, f.texto, f.vector, t.ts, t.proyecto, t.rol, t.archivo, t.linea "
            "FROM fragmentos f JOIN turnos t ON t.id = f.turno_id WHERE 1=1")
     args = []
+    if not con_tareas:
+        sql += " AND t.proyecto != ?"
+        args.append(PROYECTO_TAREA)
     if desde:
         sql += " AND t.ts >= ?"
         args.append(desde)

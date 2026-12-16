@@ -1,11 +1,20 @@
 ---
 name: anotar
-description: Agrega una decisión, acuerdo, dato o recordatorio al resumen de memoria permanente de {{NOMBRE}} (~/.claude/memoria/resumen.md, máximo 2.000 caracteres), que se carga al abrir cada sesión de Claude Code, y registra las decisiones para siempre en decisiones.md. Usar con /anotar <qué>, y cuando diga "anota esto", "anótalo como decisión", "guárdalo en la memoria", "que no se te olvide", "recuérdame…" o acepte tu oferta de agregar algo al resumen.
+description: Guarda en la memoria permanente de {{NOMBRE}} una decisión, acuerdo, dato o recordatorio, cada cosa en su lugar: las decisiones para siempre en decisiones.md, lo de un proyecto en su página de la wiki y lo general o los recordatorios en el resumen (~/.claude/memoria/resumen.md, máximo 2.000 caracteres, se carga al abrir cada sesión). Usar con /anotar <qué>, y cuando diga "anota esto", "anótalo como decisión", "guárdalo en la memoria", "que no se te olvide", "recuérdame…" o acepte tu oferta de anotar algo.
 ---
 
-# Anotar en el resumen
+# Anotar en la memoria
 
-El resumen es lo que Claude sabe al empezar cualquier sesión. Debe quedar corto, actual y confiable.
+Cada cosa se escribe en **un solo lugar** (más el registro de decisiones, si es una decisión). Así la memoria queda corta, sin repeticiones y confiable.
+
+| Qué es | Dónde va |
+|---|---|
+| Una decisión o acuerdo | Siempre al final de `decisiones.md` (registro permanente) |
+| Algo de un proyecto, persona o tema con página en la wiki | Esa página: «Estado actual» y una línea en «Registro» |
+| Una regla o dato que vale para todo el trabajo | El resumen, sección «Decisiones» |
+| Algo que pidió que le recuerdes | El resumen, sección «Recordarle a {{NOMBRE}}» |
+
+Una decisión de un proyecto va a `decisiones.md` y a su página, **no** al resumen: Claude lee la página cuando se trabaja en ese proyecto.
 
 ## 1. Entender qué anotar
 
@@ -13,48 +22,43 @@ El resumen es lo que Claude sabe al empezar cualquier sesión. Debe quedar corto
 - Si dice "anota esto" sin más, toma la decisión o acuerdo más reciente de la conversación. Si no está claro cuál, pregunta en una línea.
 - Redáctalo en una línea: fecha (AAAA-MM-DD, la de hoy), el tema y lo decidido, con los datos concretos (montos, plazos, nombres de programas o archivos).
 
-## 2. Ubicarlo
+## 2. Registrar la decisión para siempre
 
-Lee `{{MEMORIA_WIN}}\resumen.md` y elige la sección:
-- **Decisiones**: lo decidido o acordado.
-- **Recordarle a {{NOMBRE}}**: cuando pida que le recuerdes algo. Créala al final si no existe. Al abrir cada sesión, Claude le menciona estos puntos.
-- Otra sección existente si calza mejor. Crea una nueva solo si nada calza.
-
-Si ya hay una línea sobre el mismo tema, **actualízala** en vez de agregar otra: la versión nueva reemplaza a la vieja (puedes dejar "antes: …" si el cambio importa).
-
-## 3. Cuidar el límite
-
-Edita el archivo y luego cuenta los caracteres:
-
-```
-{{PYTHON}} -I {{MEMORIA}}/scripts/largo_resumen.py
-```
-
-Si pasa de 2.000, no lo dejes así: propón a {{NOMBRE}} qué acortar o quitar (lo más antiguo o ya cumplido) y hazlo solo con su visto bueno.
-
-## 4. Registrar la decisión para siempre
-
-Si lo anotado es una **decisión o acuerdo** (no un simple recordatorio), agrega también una línea **al final** de `{{MEMORIA_WIN}}\decisiones.md`, con esta forma:
+Si es una **decisión o acuerdo** (no un simple recordatorio), agrégala **al final** de `{{MEMORIA_WIN}}\decisiones.md`:
 
 ```
 - AAAA-MM-DD · Tema: qué se decidió. Por qué: … (solo si se dijo)
 ```
 
-`decisiones.md` es el registro permanente: el resumen se poda cada semana, este archivo no. Por eso:
 - **Nunca** borres ni edites líneas anteriores. Solo se agregan líneas al final.
-- Si la decisión cambia una anterior, agrega la nueva y termina con "Reemplaza a la del AAAA-MM-DD."
+- Si cambia una decisión anterior, agrega la nueva y termina con "Reemplaza a la del AAAA-MM-DD."
 - Si el archivo no existe, créalo con el título `# Registro de decisiones · {{NOMBRE}}`.
 
-## 5. Llevarlo a la wiki
+## 3. Llevarlo a la wiki (si es de un proyecto, persona o tema)
 
-Si lo anotado es de un proyecto, persona o tema que tiene página en la wiki (`{{MEMORIA_WIN}}\entidades\indice.md`):
-- Agrega una línea **al final** del «Registro» de esa página: `- AAAA-MM-DD · qué pasó o cambió (fuente: /anotar)`. Nunca borres ni edites líneas anteriores del registro.
+Mira el índice (`{{MEMORIA_WIN}}\entidades\indice.md`). Si tiene página:
+- Agrega una línea **al final** de su «Registro»: `- AAAA-MM-DD · qué pasó o cambió (fuente: /anotar)`. Nunca borres ni edites líneas anteriores del registro.
 - Si cambia lo vigente, reescribe la línea que corresponda del «Estado actual» y cambia la fecha de «Actualizado».
-- Si el tema no tiene página y va a seguir, ofrece crearla con la forma de `entidades\_plantilla.md` y agregar su línea al índice.
 
-## 6. Confirmar
+Si no tiene página y el tema va a seguir, ofrece crearla con la forma de `entidades\_plantilla.md` (nombre de archivo corto, sin tildes ni espacios) y agregar su línea al índice.
 
-Muestra la línea tal como quedó, en qué sección, y cuántos caracteres tiene ahora el resumen (de 2.000). Si también la registraste en `decisiones.md` o en una página de la wiki, dilo.
+## 4. Al resumen, solo lo general y los recordatorios
+
+Solo si es una regla o dato que vale para todo el trabajo, o un recordatorio, edita `{{MEMORIA_WIN}}\resumen.md`:
+- **Decisiones**: lo general decidido o acordado.
+- **Recordarle a {{NOMBRE}}**: lo que pidió que le recuerdes (créala al final si no existe). Al abrir cada sesión, Claude se lo menciona.
+
+Si ya hay una línea sobre el mismo tema, **actualízala** en vez de agregar otra. Después cuenta los caracteres:
+
+```
+{{PYTHON}} -I {{MEMORIA}}/scripts/estado.py --contar
+```
+
+Si el resumen pasa de 2.000, propón a {{NOMBRE}} qué acortar (lo más antiguo, lo ya cumplido o lo que es de un solo proyecto y ya está en su página) y hazlo solo con su visto bueno.
+
+## 5. Confirmar
+
+Muestra la línea tal como quedó y dónde la escribiste (registro de decisiones, página de la wiki o resumen). Si tocaste el resumen, di cuántos caracteres tiene ahora (de 2.000).
 
 ## Reglas
 

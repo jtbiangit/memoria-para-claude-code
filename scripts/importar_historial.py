@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from comun import ahora, conectar, escribir_marca, log_error  # noqa: E402
-from guardar_turno import procesar  # noqa: E402
+from guardar_turno import marcar_tareas_guardadas, procesar  # noqa: E402
 
 PROYECTOS = Path.home() / ".claude" / "projects"
 
@@ -33,6 +33,11 @@ def main() -> None:
         if n:
             print(f"  +{n:4d}  {p.parent.name[-40:]}/{p.name[:8]}")
     print(f"Entradas nuevas: {total}")
+    con = conectar()
+    marcadas = marcar_tareas_guardadas(con)
+    con.close()
+    if marcadas:
+        print(f"Mensajes de tareas programadas apartados: {marcadas}")
     if total:
         escribir_marca("ultimo_guardado.txt", f"{ahora()} · {total} entradas (importación)")
 

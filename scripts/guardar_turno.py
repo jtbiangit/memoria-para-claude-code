@@ -5,6 +5,10 @@ con transcript_path. Lee solo lo que se agregó desde la última vez, saca los
 mensajes de la persona (su nombre está en config.json) y los textos de Claude (sin herramientas ni avisos
 internos), los agrega al archivo .md del día y los indexa.
 
+Las tareas programadas (su primer mensaje empieza con <scheduled-task name="…">) se
+guardan con el proyecto "tarea" y su mensaje inicial abreviado: búsquedas y repasos
+las dejan fuera.
+
 Nunca bloquea a Claude: cualquier fallo queda en errores.log y sale con 0.
 """
 import datetime as dt
@@ -15,12 +19,20 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from comun import (ARCHIVO, ESTADO, LIMITE_TEXTO, MEM, NOMBRE, ahora,  # noqa: E402
-                   conectar, escribir_marca, leer_stdin, log_error)
+from comun import (ARCHIVO, ESTADO, LIMITE_TEXTO, MEM, NOMBRE,  # noqa: E402
+                   PROYECTO_TAREA, ahora, conectar, escribir_marca, leer_stdin, log_error)
 
 # Bloques que Claude Code inyecta en los mensajes y que no son palabras de nadie.
 RE_INYECTADO = re.compile(
     r"<(system-reminder|local-command-stdout|local-command-caveat)>.*?</\1>", re.S)
+# Así empieza el primer mensaje de una tarea programada.
+RE_TAREA = re.compile(r'^\s*<scheduled-task name="([^"]+)"')
+
+
+def nombre_tarea(texto: str) -> str:
+    """Nombre de la tarea programada si el mensaje es su instrucción inicial; si no, ''."""
+    m = RE_TAREA.match(texto)
+    return m.group(1) if m else ""
 
 
 def texto_de(contenido) -> str:
@@ -106,7 +118,7 @@ def guardar(entradas, con) -> int:
         if con.execute("SELECT 1 FROM turnos WHERE uid=?", (e["uid"],)).fetchone():
             continue
         hl = hora_local(e["ts"])
-        proyecto = nombre_proyecto(e["cwd"])
+        proyecto = e.get("proyecto") or nombre_proyecto(e["cwd"])
         sesion = (e["sesion"] or "sinid")[:8]
         carpeta = ARCHIVO / hl.strftime("%Y-%m")
         carpeta.mkdir(parents=True, exist_ok=True)
@@ -147,11 +159,11 @@ def procesar(ruta: str) -> int:
     con = conectar()
     try:
         con.execute("BEGIN IMMEDIATE")      # una sola escritura a la vez
-        offset = 0
-        if marca.exists():
-            offset = json.loads(marca.read_text(encoding="utf-8")).get("offset", 0)
-        lineas, nuevo_offset = leer_nuevas_lineas(ruta, offset)
-        nuevos = guardar(extraer_entradas(lineas), con) if lineas else 0
+        previo = json.loads(marca.read_text(encoding="utf-8")) if marca.exists() else {}
+        lineas, nuevo_offset = leer_nuevas_lineas(ruta, previo.get("offset", 0))
+        entradas = extraer_entradas(lineas)
+        tarea = marcar_tarea(entradas, previo.get("tarea"))
+        nuevos = guardar(entradas, con) if entradas else 0
         con.execute("COMMIT")
     except Exception:
         con.execute("ROLLBACK") if con.in_transaction else None
@@ -159,9 +171,39 @@ def procesar(ruta: str) -> int:
     finally:
         con.close()
     ESTADO.mkdir(parents=True, exist_ok=True)
-    marca.write_text(json.dumps({"ruta": ruta, "offset": nuevo_offset,
-                                 "actualizado": ahora()}), encoding="utf-8")
+    datos = {"ruta": ruta, "offset": nuevo_offset, "actualizado": ahora()}
+    if tarea is not None:
+        datos["tarea"] = tarea
+    marca.write_text(json.dumps(datos, ensure_ascii=False), encoding="utf-8")
     return nuevos
+
+
+def marcar_tareas_guardadas(con) -> int:
+    """Pasa al proyecto "tarea" las conversaciones de tareas programadas guardadas antes de
+    que existiera esta marca. Se puede correr las veces que se quiera. Devuelve cuántas filas."""
+    cur = con.execute(
+        "UPDATE turnos SET proyecto = ? WHERE proyecto != ? AND sesion IN "
+        "(SELECT sesion FROM turnos WHERE rol = 'usuario' AND texto LIKE '<scheduled-task name=%')",
+        (PROYECTO_TAREA, PROYECTO_TAREA))
+    return cur.rowcount
+
+
+def marcar_tarea(entradas, tarea):
+    """Decide si la conversación es de una tarea programada y marca sus entradas.
+
+    tarea: lo que ya se sabía (None = todavía no se vio el primer mensaje, '' = no es
+    tarea, 'nombre' = sí). Devuelve el valor actualizado.
+    """
+    if tarea is None:
+        primera = next((e for e in entradas if e["rol"] == "usuario"), None)
+        if primera is not None:
+            tarea = nombre_tarea(primera["texto"])
+    if tarea:
+        for e in entradas:
+            e["proyecto"] = PROYECTO_TAREA
+            if e["rol"] == "usuario" and nombre_tarea(e["texto"]):
+                e["texto"] = f"[Tarea programada: {tarea}]"
+    return tarea
 
 
 if __name__ == "__main__":

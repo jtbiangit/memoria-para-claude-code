@@ -1,13 +1,14 @@
 """Piezas compartidas del sistema de memoria de Claude Code.
 
-Todo vive en ~/.claude/memoria:
+Todo vive en ~/.claude/memoria. Cada cosa tiene un solo lugar:
   archivo/AAAA-MM/*.md  conversaciones guardadas (fuente de verdad, legible)
   memoria.db            índice de búsqueda (se puede reconstruir desde archivo/)
-  resumen.md            lo importante, máx. 2.000 caracteres, se carga en cada sesión
-  rumbo.md              misión, metas y prioridades, máx. 1.500 caracteres, se carga en cada sesión
+  resumen.md            lo general: reglas para todo el trabajo, recordatorios y pendientes
+                        (máx. 2.000 caracteres, se carga en cada sesión)
+  rumbo.md              misión, metas y prioridades (máx. 1.500, se carga en cada sesión)
   decisiones.md         registro permanente de decisiones (solo se agregan líneas)
   entidades/            wiki: una página por proyecto, persona o tema, más indice.md
-                        (el índice se carga en cada sesión; las páginas se leen cuando hacen falta)
+                        (el índice se carga en cada sesión; las páginas, cuando hacen falta)
   revisiones/           informes de la revisión semanal (los deja el sueño semanal)
   config.json           datos de la persona (su nombre); lo crea instalar.py
   estado/               marcas internas (hasta dónde se leyó cada conversación)
@@ -55,6 +56,18 @@ LIMITE_RESUMEN = 2000   # caracteres del resumen que se cargan al iniciar sesió
 LIMITE_RUMBO = 1500     # caracteres del rumbo que se cargan al iniciar sesión
 LIMITE_INDICE = 1500    # caracteres del índice de la wiki que se cargan al iniciar sesión
 LIMITE_TEXTO = 6000     # caracteres máximos por mensaje guardado en el archivo
+
+# Las conversaciones de las tareas programadas se guardan con este proyecto. Búsquedas y
+# repasos las dejan fuera, para que no se mezclen con el trabajo de la persona.
+PROYECTO_TAREA = "tarea"
+
+# Una sola lista de lo que instala y revisa la memoria (la usan instalar, estado y publicar).
+COMANDOS = ("recordar", "anotar", "entrevista", "terminado")
+SCRIPTS_DE_HOOKS = ("guardar_turno.py", "cargar_resumen.py")
+TAREAS = [  # (identificador, título, cron, cuándo)
+    ("memoria-sueno-semanal", "Memoria: sueño semanal", "0 16 * * 5",
+     "todos los viernes a las 16:00"),
+]
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS turnos(
@@ -131,3 +144,13 @@ def escribir_marca(nombre: str, texto: str) -> None:
 def leer_marca(nombre: str) -> str:
     p = ESTADO / nombre
     return p.read_text(encoding="utf-8").strip() if p.exists() else ""
+
+
+def contar():
+    """Largo de lo que se carga al abrir cada sesión: [(archivo, caracteres, límite)]."""
+    salida = []
+    for archivo, limite in ((RESUMEN, LIMITE_RESUMEN), (RUMBO, LIMITE_RUMBO),
+                            (INDICE, LIMITE_INDICE)):
+        largo = len(archivo.read_text(encoding="utf-8").strip()) if archivo.exists() else 0
+        salida.append((archivo, largo, limite))
+    return salida
