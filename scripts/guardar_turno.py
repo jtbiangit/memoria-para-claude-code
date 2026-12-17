@@ -5,6 +5,9 @@ con transcript_path. Lee solo lo que se agregó desde la última vez, saca los
 mensajes de la persona (su nombre está en config.json) y los textos de Claude (sin herramientas ni avisos
 internos), los agrega al archivo .md del día y los indexa.
 
+También guarda en el índice el título que la app le dio a la conversación (tabla
+sesiones), para que /recordar pueda mostrarlo.
+
 Las tareas programadas (su primer mensaje empieza con <scheduled-task name="…">) se
 guardan con el proyecto "tarea" y su mensaje inicial abreviado: búsquedas y repasos
 las dejan fuera.
@@ -20,7 +23,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from comun import (ARCHIVO, ESTADO, LIMITE_TEXTO, MEM, NOMBRE,  # noqa: E402
-                   PROYECTO_TAREA, ahora, conectar, escribir_marca, leer_stdin, log_error)
+                   PROYECTO_TAREA, ahora, conectar, escribir_marca, guardar_titulo,
+                   leer_stdin, log_error, titulo_guardado)
 
 # Bloques que Claude Code inyecta en los mensajes y que no son palabras de nadie.
 RE_INYECTADO = re.compile(
@@ -86,6 +90,33 @@ def leer_nuevas_lineas(ruta: str, offset: int):
     return completo.splitlines(), offset + len(completo)
 
 
+def titulo_en_lineas(lineas) -> str:
+    """Último título de la app ("type": "custom-title") que aparece en estas líneas."""
+    titulo = ""
+    for raw in lineas:
+        if b'"custom-title"' not in raw:
+            continue
+        try:
+            o = json.loads(raw)
+        except Exception:
+            continue
+        if o.get("type") == "custom-title" and o.get("customTitle"):
+            titulo = str(o["customTitle"]).strip()
+    return titulo
+
+
+def titulo_de_conversacion(ruta: str) -> str:
+    """Título de una conversación completa (para importar el historial)."""
+    titulo = titulo_guardado(ruta)
+    if titulo:
+        return titulo
+    try:
+        with open(ruta, "rb") as f:
+            return titulo_en_lineas(f)
+    except Exception:
+        return ""
+
+
 def extraer_entradas(lineas):
     entradas = []
     for raw in lineas:
@@ -124,9 +155,12 @@ def guardar(entradas, con) -> int:
         carpeta.mkdir(parents=True, exist_ok=True)
         archivo = carpeta / f"{hl:%Y-%m-%d}_{proyecto}_{sesion}.md"
         if not archivo.exists():
+            fila = con.execute("SELECT titulo FROM sesiones WHERE sesion=?",
+                               (e["sesion"],)).fetchone()
+            titulo = f"Título: {fila[0]}\n" if fila and fila[0] else ""
             archivo.write_text(
                 f"# {hl:%Y-%m-%d} · {proyecto} · sesión {sesion}\n\n"
-                f"Carpeta: {e['cwd'] or '—'}\n", encoding="utf-8", newline="\n")
+                f"Carpeta: {e['cwd'] or '—'}\n{titulo}", encoding="utf-8", newline="\n")
         with open(archivo, "r", encoding="utf-8") as f:
             n = sum(1 for _ in f)
         quien = NOMBRE if e["rol"] == "usuario" else "Claude"
@@ -162,6 +196,8 @@ def procesar(ruta: str) -> int:
         previo = json.loads(marca.read_text(encoding="utf-8")) if marca.exists() else {}
         lineas, nuevo_offset = leer_nuevas_lineas(ruta, previo.get("offset", 0))
         entradas = extraer_entradas(lineas)
+        sesion = next((e["sesion"] for e in entradas if e["sesion"]), "") or Path(ruta).stem
+        guardar_titulo(con, sesion, titulo_guardado(ruta) or titulo_en_lineas(lineas))
         tarea = marcar_tarea(entradas, previo.get("tarea"))
         nuevos = guardar(entradas, con) if entradas else 0
         con.execute("COMMIT")

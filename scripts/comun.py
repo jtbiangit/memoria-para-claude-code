@@ -96,6 +96,11 @@ CREATE TABLE IF NOT EXISTS fragmentos(
   vector   BLOB NOT NULL,
   UNIQUE(turno_id, idx)
 );
+CREATE TABLE IF NOT EXISTS sesiones(
+  sesion      TEXT PRIMARY KEY,
+  titulo      TEXT,
+  actualizado TEXT
+);
 DROP TRIGGER IF EXISTS turnos_ad;
 CREATE TRIGGER IF NOT EXISTS turnos_borrar AFTER DELETE ON turnos BEGIN
   INSERT INTO turnos_fts(turnos_fts, rowid, texto) VALUES ('delete', old.id, old.texto);
@@ -134,6 +139,32 @@ def conectar() -> sqlite3.Connection:
     con.execute("PRAGMA journal_mode=WAL")
     con.executescript(SCHEMA)
     return con
+
+
+def titulo_guardado(ruta) -> str:
+    """Título que la app le dio a la conversación, si lo guardó junto al .jsonl.
+
+    La app de escritorio deja <id>/custom-title.json al lado de <id>.jsonl, con
+    {"customTitle": "..."}. Si no está o no se puede leer, devuelve ''.
+    """
+    try:
+        p = Path(ruta)
+        datos = json.loads((p.parent / p.stem / "custom-title.json")
+                           .read_text(encoding="utf-8-sig"))
+        return str(datos.get("customTitle") or "").strip()
+    except Exception:
+        return ""
+
+
+def guardar_titulo(con, sesion: str, titulo: str) -> None:
+    """Anota (o pone al día) el título de una sesión en el índice."""
+    if not sesion or not titulo:
+        return
+    con.execute(
+        "INSERT INTO sesiones(sesion, titulo, actualizado) VALUES (?,?,?) "
+        "ON CONFLICT(sesion) DO UPDATE SET titulo=excluded.titulo, "
+        "actualizado=excluded.actualizado WHERE sesiones.titulo IS NOT excluded.titulo",
+        (sesion, titulo, ahora()))
 
 
 def escribir_marca(nombre: str, texto: str) -> None:

@@ -10,8 +10,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from comun import ahora, conectar, escribir_marca, log_error  # noqa: E402
-from guardar_turno import marcar_tareas_guardadas, procesar  # noqa: E402
+from comun import ahora, conectar, escribir_marca, guardar_titulo, log_error  # noqa: E402
+from guardar_turno import marcar_tareas_guardadas, procesar, titulo_de_conversacion  # noqa: E402
 
 PROYECTOS = Path.home() / ".claude" / "projects"
 
@@ -35,7 +35,14 @@ def main() -> None:
     print(f"Entradas nuevas: {total}")
     con = conectar()
     marcadas = marcar_tareas_guardadas(con)
+    titulos = 0
+    for p in archivos:   # títulos de la app, también de lo guardado antes de que existieran
+        titulo = titulo_de_conversacion(str(p))
+        if titulo:
+            guardar_titulo(con, p.stem, titulo)
+            titulos += 1
     con.close()
+    print(f"Conversaciones con título: {titulos}")
     if marcadas:
         print(f"Mensajes de tareas programadas apartados: {marcadas}")
     if total:
